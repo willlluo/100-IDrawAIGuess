@@ -1,25 +1,41 @@
 import React from 'react';
+import styles from './Controls.module.css';
 
 interface ControlsProps {
-  onColorChange: (color: string) => void;
-  onBrushSizeChange: (size: number) => void;
-  onErase: () => void;
+  color: string;
+  setColor: (color: string) => void;
+  lineWidth: number;
+  setLineWidth: (size: number) => void;
   onClear: () => void;
 }
 
-const Controls: React.FC<ControlsProps> = ({ onColorChange, onBrushSizeChange, onErase, onClear }) => {
+const Controls: React.FC<ControlsProps> = ({ color, setColor, lineWidth, setLineWidth, onClear }) => {
   return (
-    <div className="controls">
-      <input type="color" onChange={(e) => onColorChange(e.target.value)} />
-      <input
-        type="range"
-        min="1"
-        max="20"
-        defaultValue="5"
-        onChange={(e) => onBrushSizeChange(parseInt(e.target.value, 10))}
-      />
-      <button onClick={onErase}>Erase</button>
-      <button onClick={onClear}>Clear</button>
+    <div className={styles.controls}>
+      <div className={styles.setting}>
+        <label htmlFor="color">Color:</label>
+        <input
+          type="color"
+          id="color"
+          value={color}
+          onChange={(e) => setColor(e.target.value)}
+          className={styles.colorPicker}
+        />
+      </div>
+      <div className={styles.setting}>
+        <label htmlFor="lineWidth">Line Width:</label>
+        <input
+          type="range"
+          id="lineWidth"
+          min="1"
+          max="20"
+          value={lineWidth}
+          onChange={(e) => setLineWidth(Number(e.target.value))}
+          className={styles.slider}
+        />
+        <span>{lineWidth}</span>
+      </div>
+      <button onClick={onClear} className={styles.button}>Clear Canvas</button>
     </div>
   );
 };

@@ -1,136 +1,89 @@
-import React, { useRef, useEffect, useState } from 'react';
-import Controls from './Controls';
+import React, { useRef, useEffect, useImperativeHandle, forwardRef } from 'react';
+import styles from './DrawingCanvas.module.css';
 
-const DrawingCanvas: React.FC = () => {
+interface DrawingCanvasProps {
+  color: string;
+  lineWidth: number;
+}
+
+interface DrawingCanvasRef {
+  getImageData: () => string | null;
+  clearCanvas: () => void;
+}
+
+const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({ color, lineWidth }, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const ws = useRef<WebSocket | null>(null);
-  const [isDrawing, setIsDrawing] = useState(false);
+  const isDrawing = useRef(false);
 
   useEffect(() => {
-    ws.current = new WebSocket('ws://localhost:8080');
-    ws.current.onmessage = (event) => {
-      const { type, data } = JSON.parse(event.data);
-      if (type === 'draw') {
-        const { x0, y0, x1, y1, color, brushSize } = data;
-        const context = getContext();
-        if (context) {
-          context.beginPath();
-          context.moveTo(x0, y0);
-          context.lineTo(x1, y1);
-          context.strokeStyle = color;
-          context.lineWidth = brushSize;
-          context.stroke();
-          context.closePath();
-        }
-      }
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+
+    // Fill background with white
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+
+    const startDrawing = (e: MouseEvent) => {
+      isDrawing.current = true;
+      const { offsetX, offsetY } = e;
+      context.beginPath();
+      context.moveTo(offsetX, offsetY);
     };
+
+    const draw = (e: MouseEvent) => {
+      if (!isDrawing.current) return;
+      const { offsetX, offsetY } = e;
+      context.lineTo(offsetX, offsetY);
+      context.strokeStyle = color;
+      context.lineWidth = lineWidth;
+      context.stroke();
+    };
+
+    const stopDrawing = () => {
+      isDrawing.current = false;
+    };
+
+    canvas.addEventListener('mousedown', startDrawing);
+    canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('mouseup', stopDrawing);
+    canvas.addEventListener('mouseout', stopDrawing);
 
     return () => {
-      ws.current?.close();
+      canvas.removeEventListener('mousedown', startDrawing);
+      canvas.removeEventListener('mousemove', draw);
+      canvas.removeEventListener('mouseup', stopDrawing);
+      canvas.removeEventListener('mouseout', stopDrawing);
     };
-  }, []);
+  }, [color, lineWidth]);
 
-  const getContext = () => {
-    const canvas = canvasRef.current;
-    return canvas ? canvas.getContext('2d') : null;
-  };
-
-  useEffect(() => {
-    const context = getContext();
-    if (context) {
-      context.fillStyle = 'white';
-      context.fillRect(0, 0, context.canvas.width, context.canvas.height);
-    }
-  }, []);
-
-  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const context = getContext();
-    if (context) {
-      context.beginPath();
-      context.moveTo(e.nativeEvent.offsetX, e.nativeEvent.offsetY);
-      setIsDrawing(true);
-    }
-  };
-
-  const draw = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!isDrawing) return;
-    const context = getContext();
-    if (context) {
-      const x0 = e.nativeEvent.offsetX;
-      const y0 = e.nativeEvent.offsetY;
-      context.lineTo(x0, y0);
-      context.stroke();
-
-      const data = {
-        x0: e.nativeEvent.offsetX - e.movementX,
-        y0: e.nativeEvent.offsetY - e.movementY,
-        x1: x0,
-        y1: y0,
-        color: context.strokeStyle,
-        brushSize: context.lineWidth,
-      };
-      ws.current?.send(JSON.stringify({ type: 'draw', data }));
-    }
-  };
-
-  const stopDrawing = () => {
-    const context = getContext();
-    if (context) {
-      context.closePath();
-      setIsDrawing(false);
-    }
-  };
-
-  const handleColorChange = (color: string) => {
-    const context = getContext();
-    if (context) {
-      context.strokeStyle = color;
-    }
-  };
-
-  const handleBrushSizeChange = (size: number) => {
-    const context = getContext();
-    if (context) {
-      context.lineWidth = size;
-    }
-  };
-
-  const handleErase = () => {
-    const context = getContext();
-    if (context) {
-      context.strokeStyle = 'white';
-    }
-  };
-
-  const handleClear = () => {
-    const context = getContext();
-    if (context) {
-      context.clearRect(0, 0, context.canvas.width, context.canvas.height);
-      context.fillStyle = 'white';
-      context.fillRect(0, 0, context.canvas.width, context.canvas.height);
-    }
-  };
+  useImperativeHandle(ref, () => ({
+    getImageData: () => {
+      const canvas = canvasRef.current;
+      return canvas ? canvas.toDataURL('image/png') : null;
+    },
+    clearCanvas: () => {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const context = canvas.getContext('2d');
+        if (context) {
+          context.clearRect(0, 0, canvas.width, canvas.height);
+          context.fillStyle = 'white';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+    },
+  }));
 
   return (
-    <div>
-      <canvas
-        ref={canvasRef}
-        width={800}
-        height={600}
-        style={{ border: '1px solid black', cursor: 'crosshair' }}
-        onMouseDown={startDrawing}
-        onMouseMove={draw}
-        onMouseUp={stopDrawing}
-        onMouseLeave={stopDrawing}
-      />
-      <Controls
-        onColorChange={handleColorChange}
-        onBrushSizeChange={handleBrushSizeChange}
-        onErase={handleErase}
-        onClear={handleClear}
-      />
-    </div>
+    <canvas
+      ref={canvasRef}
+      width={800}
+      height={600}
+      className={styles.canvas}
+    />
   );
-};
+});
 
 export default DrawingCanvas;

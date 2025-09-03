@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import styles from './Chat.module.css';
 
 interface Message {
   id: string;
@@ -23,23 +24,23 @@ const Chat: React.FC<ChatProps> = ({ messages, onSendMessage }) => {
   };
 
   return (
-    <div className="chat">
-      <h2>Chat</h2>
-      <div className="messages">
+    <div className={styles.chat}>
+      <div className={styles.messages}>
         {messages.map((msg) => (
-          <div key={msg.id} className="message">
+          <div key={msg.id} className={`${styles.message} ${msg.sender === 'AI' ? styles.ai : ''}`}>
             <strong>{msg.sender}:</strong> {msg.text}
           </div>
         ))}
       </div>
-      <form onSubmit={handleSendMessage}>
+      <form onSubmit={handleSendMessage} className={styles.form}>
         <input
           type="text"
           value={newMessage}
           onChange={(e) => setNewMessage(e.target.value)}
           placeholder="Type a message..."
+          className={styles.input}
         />
-        <button type="submit">Send</button>
+        <button type="submit" className={styles.button}>Send</button>
       </form>
     </div>
   );

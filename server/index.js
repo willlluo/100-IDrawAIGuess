@@ -31,8 +31,16 @@ wss.on('connection', (ws) => {
         const response = await axios.post(
           SILICONFLOW_API_URL,
           {
-            model: 'Qwen/Qwen2.5-72B-Instruct',
-            messages: [{ role: 'user', content: data.text }],
+            model: 'Qwen/Qwen2.5-VL-32B-Instruct',
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: data.text },
+                  { type: 'image_url', image_url: { url: data.image } },
+                ],
+              },
+            ],
           },
           {
             headers: {
